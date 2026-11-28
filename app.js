@@ -1,10 +1,10 @@
 // 화면 동작: 버튼 처리, worker(Python)와 통신, 결과를 표·그래프로 표시
 const $ = id => document.getElementById(id);
 const LEVELS = {
-  large: { name: '대분류', file: './data/io-2023-large.xlsx' },
-  mid:   { name: '중분류', file: './data/io-2023-mid.xlsx' },
-  small: { name: '소분류', file: './data/io-2023-small.xlsx' },
-  basic: { name: '기본부문', file: './data/io-2023-basic.xlsx' },
+  large: { name: '대분류', file: './io-2023-large.xlsx' },
+  mid:   { name: '중분류', file: './io-2023-mid.xlsx' },
+  small: { name: '소분류', file: './io-2023-small.xlsx' },
+  basic: { name: '기본부문', file: './io-2023-basic.xlsx' },
   custom:{ name: '직접 불러온 파일', file: null },
 };
 const F = {
@@ -448,7 +448,7 @@ $('dep-csv').onclick = () => csv('dep-table', '최종수요의존도');
 // ---------- ⑦ 분류 비교·분류표 ----------
 async function loadClassification() {
   try {
-    classRows = await (await fetch('./data/classification.json')).json();
+    classRows = await (await fetch('./classification.json')).json();
     fillCmp(); drawMap();
   } catch (e) { $('cmp-status').textContent = '분류표를 불러오지 못했습니다: ' + e.message; }
 }
