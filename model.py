@@ -159,17 +159,11 @@ def structure():
     return emit({'rows': out})
 
 
-def simulate(payload):
-    """최종수요 충격 → 생산·수입·부가가치 유발액과 효과 분해. 단위는 입력과 같은 백만원."""
-    shocks = json.loads(payload)
-    f = np.zeros(len(S['codes']))
-    for s in shocks:
-        a = float(s['amount'])
-        if not np.isfinite(a):
-            raise ValueError('금액은 숫자여야 합니다.')
-        f[S['idx'][s['code']]] += a
-    if not np.abs(f).sum() > 0:
-        raise ValueError('한 산업 이상에 0이 아닌 금액을 입력하세요.')
+VA_PARTS = [('9610', '피용자보수(노동소득)'), ('9621', '영업잉여(자본소득)'), ('9622', '고정자본소모'), ('9630', '생산세(보조금 공제)')]
+
+
+def _sim(f, direct_imports=0.0, label=''):
+    """국산품 최종수요 변화 f(백만원) → 생산·수입·부가가치 유발과 효과 분해, 소득 구성, GDP 영향."""
     x = S['L'] @ f
     m = S['M'] @ f
     v = S['V'] @ f
@@ -179,12 +173,88 @@ def simulate(payload):
              'production': float(x[k]), 'imports': float(m[k]), 'valueAdded': float(v[k])}
             for k, (c, n) in enumerate(zip(S['codes'], S['names']))]
     rows.sort(key=lambda r: abs(r['production']), reverse=True)
-    F = f.sum()
-    return emit({'demand': float(F), 'production': float(x.sum()), 'imports': float(m.sum()),
-                 'valueAdded': float(v.sum()), 'multiplier': float(x.sum() / F) if F else 0.0,
-                 'vaMultiplier': float(v.sum() / F) if F else 0.0,
-                 'split': {'initial': float(F), 'direct': float(direct.sum()), 'indirect': float(indirect.sum())},
-                 'rows': rows})
+    F = float(f.sum() + direct_imports)
+    imp = float(m.sum() + direct_imports)
+    parts = [{'name': nm, 'value': float((S['va'][code] / S['Xs'] * x).sum())} for code, nm in VA_PARTS]
+    total_va = float(S['va']['9690'].sum())
+    return {'label': label, 'demand': F, 'domesticDemand': float(f.sum()), 'directImports': float(direct_imports),
+            'production': float(x.sum()), 'imports': imp, 'valueAdded': float(v.sum()),
+            'multiplier': float(x.sum() / F) if F else 0.0, 'vaMultiplier': float(v.sum() / F) if F else 0.0,
+            'gdpShare': float(v.sum() / total_va * 100), 'vaParts': parts,
+            'split': {'initial': float(f.sum()), 'direct': float(direct.sum()), 'indirect': float(indirect.sum())},
+            'rows': rows}
+
+
+def simulate(payload):
+    """산업별 최종수요 충격. 단위는 입력과 같은 백만원."""
+    shocks = json.loads(payload)
+    f = np.zeros(len(S['codes']))
+    for s in shocks:
+        a = float(s['amount'])
+        if not np.isfinite(a):
+            raise ValueError('금액은 숫자여야 합니다.')
+        f[S['idx'][s['code']]] += a
+    if not np.abs(f).sum() > 0:
+        raise ValueError('한 산업 이상에 0이 아닌 금액을 입력하세요.')
+    return emit(_sim(f))
+
+
+def item_shock(payload):
+    """거시 시나리오: 최종수요 항목(소비·투자·수출 등)이 p% 변할 때. 산업 구성비는 2023년과 같다고 가정."""
+    p = json.loads(payload)
+    items = p['items'] if 'items' in p else [p]
+    f = np.zeros(len(S['codes'])); dm = 0.0; labels = []
+    for it in items:
+        k = FD_CODES.index(it['code']); r = float(it['pct']) / 100
+        if not np.isfinite(r) or r == 0:
+            raise ValueError('변화율은 0이 아닌 숫자여야 합니다.')
+        f += S['Fd'][:, k] * r
+        dm += S['fm_direct'][k] * r
+        labels.append(f"{FD_NAMES[k]} {it['pct']:+g}%")
+    return emit(_sim(f, dm, ', '.join(labels)))
+
+
+def ranking(payload):
+    """정책 효율 순위: 각 산업에 같은 금액(백만원)을 쓸 때의 유발 효과. 계수는 열합(무단위)."""
+    amount = float(json.loads(payload).get('amount', 1e6))
+    L = S['L']
+    wage = (S['va']['9610'] / S['Xs'])[:, None] * L
+    rows = [{'code': c, 'name': n,
+             'production': float(L[:, k].sum() * amount), 'valueAdded': float(S['V'][:, k].sum() * amount),
+             'wages': float(wage[:, k].sum() * amount), 'imports': float(S['M'][:, k].sum() * amount),
+             'prodMult': float(L[:, k].sum()), 'vaMult': float(S['V'][:, k].sum()),
+             'wageMult': float(wage[:, k].sum()), 'impMult': float(S['M'][:, k].sum()),
+             'spill': float((L[:, k].sum() - L[k, k]) / L[:, k].sum() * 100)}
+            for k, (c, n) in enumerate(zip(S['codes'], S['names']))]
+    return emit({'rows': rows, 'amount': amount})
+
+
+def supply_risk(payload):
+    """공급망 리스크: 산업별 수입 의존 구조, 특정 수입품에 대한 직·간접 의존도와 가격 노출도."""
+    p = json.loads(payload)
+    Am, M, L = S['Am'], S['M'], S['L']
+    names, codes = S['names'], S['codes']
+    out = {'overview': []}
+    for j, (c, n) in enumerate(zip(codes, names)):
+        top = np.argsort(-Am[:, j])[:3]
+        tot = Am[:, j].sum()
+        out['overview'].append({'code': c, 'name': n, 'directImport': float(tot * 100), 'totalImport': float(M[:, j].sum() * 100),
+                                'top': ', '.join(f"{names[i]}({Am[i, j] / tot * 100:.0f}%)" for i in top if Am[i, j] > 0) if tot > 0 else '-',
+                                'topShare': float(Am[top[0], j] / tot * 100) if tot > 0 else 0.0})
+    # 수입품별 경제 전체 의존: 총수입유발(최종수요 기준) 상위 품목
+    imp_total = M @ S['Fd'].sum(axis=1)
+    order = np.argsort(-imp_total)
+    out['products'] = [{'code': codes[i], 'name': names[i], 'induced': float(imp_total[i]),
+                        'share': float(imp_total[i] / imp_total.sum() * 100)} for i in order[:15] if imp_total[i] > 0]
+    if p.get('code'):
+        i = S['idx'][p['code']]
+        rate = float(p.get('rate', 10)) / 100
+        dp = L.T @ (Am[i, :] * rate)
+        out['target'] = {'code': codes[i], 'name': names[i], 'rate': rate * 100}
+        out['exposure'] = sorted([{'code': c, 'name': n, 'direct': float(Am[i, j] * 100), 'total': float(M[i, j] * 100),
+                                   'price': float(dp[j] * 100)} for j, (c, n) in enumerate(zip(codes, names))],
+                                 key=lambda r: -r['total'])
+    return emit(out)
 
 
 def linkages():

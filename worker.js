@@ -17,7 +17,7 @@ async function boot() {
 }
 
 // 허용된 Python 함수만 호출 (문자열 인자 1개 또는 없음)
-const FUNCS = new Set(['explore', 'structure', 'simulate', 'linkages', 'price', 'demand_items', 'use', 'loaded', 'compare', 'info']);
+const FUNCS = new Set(['explore', 'structure', 'simulate', 'linkages', 'price', 'demand_items', 'use', 'loaded', 'compare', 'info', 'item_shock', 'ranking', 'supply_risk']);
 
 async function handle({ id, type, payload }) {
   try {
