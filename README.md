@@ -2,7 +2,8 @@
 
 2023년 투입산출표(생산자가격)를 **기본부문(380)·소분류(165)·중분류(83)·대분류(33)** 네 가지 분류로 불러와서, 표를 탐색하고 산업연관분석을 브라우저에서 바로 계산하는 웹앱입니다.
 
-- 웹앱 주소: `https://<내아이디>.github.io/<저장소이름>/` ← 배포 후 실제 주소로 바꾸세요
+- 웹앱 주소: https://jarry7368-ship-it.github.io/industry/
+- 저장소 주소: https://github.com/jarry7368-ship-it/industry
 - 서버 없이 GitHub Pages에서 동작하며, 계산은 방문자의 브라우저에서 Pyodide(브라우저용 Python)로 실행됩니다.
 
 ---
@@ -14,7 +15,7 @@
 | 원자료 | 한국은행, 「2023년 산업연관표(연장표)」 투입산출표 · 생산자가격 · 기본부문 (수업 예시 저장소 `profguclass/Sample_IO` 제공 파일) |
 | 이용 조건 | 한국은행 공표 통계. 출처를 밝히고 비영리 교육 목적으로 사용 (한국은행 홈페이지·ECOS 이용 조건 확인) |
 | 개인정보 | 없음. 산업 단위 집계 통계만 포함 |
-| 소·중·대분류 | 기본부문 거래표(금액)를 분류에 따라 **합산한 뒤 계수를 다시 계산**해 작성 (`tools/build_levels.py`) |
+| 소·중·대분류 | 기본부문 거래표(금액)를 분류에 따라 **합산한 뒤 계수를 다시 계산**해 작성 (`build_levels.py`) |
 
 ### 소·중·대분류 작성 방법
 한국은행도 상위 분류표를 기본부문 거래표를 묶어서 만듭니다. 이 웹앱도 같은 방식을 썼습니다.
@@ -115,22 +116,20 @@
 
 ```
 저장소 최상위/
-├── index.html            화면 구성
-├── style.css             디자인
-├── app.js                버튼 동작, 표·그래프 표시
-├── worker.js             별도 작업 공간에서 Pyodide(Python) 실행
-├── model.py              엑셀 읽기, 검증, 산업연관 계산
-├── .nojekyll             Jekyll 처리 없이 그대로 게시
+├── index.html              화면 구성
+├── style.css               디자인
+├── app.js                  버튼 동작, 표·그래프 표시
+├── worker.js               별도 작업 공간에서 Pyodide(Python) 실행
+├── model.py                엑셀 읽기, 검증, 산업연관 계산
+├── .nojekyll               Jekyll 처리 없이 그대로 게시
 ├── README.md
-├── data/
-│   ├── io-2023-basic.xlsx    기본부문 380 (한국은행 원표)
-│   ├── io-2023-small.xlsx    소분류 165 (집계)
-│   ├── io-2023-mid.xlsx      중분류 83 (집계)
-│   ├── io-2023-large.xlsx    대분류 33 (집계)
-│   ├── classification.csv    부문 분류표 (엑셀용)
-│   └── classification.json   부문 분류표 (웹앱용)
-└── tools/
-    └── build_levels.py   소·중·대분류 엑셀을 다시 만드는 스크립트 (웹앱 실행에는 불필요)
+├── io-2023-basic.xlsx      기본부문 380 (한국은행 원표)
+├── io-2023-small.xlsx      소분류 165 (집계)
+├── io-2023-mid.xlsx        중분류 83 (집계)
+├── io-2023-large.xlsx      대분류 33 (집계)
+├── classification.csv      부문 분류표 (엑셀용)
+├── classification.json     부문 분류표 (웹앱용)
+└── build_levels.py         소·중·대분류 엑셀을 다시 만드는 스크립트 (웹앱 실행에는 불필요)
 ```
 
 ## 7. 배포 방법
